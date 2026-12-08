@@ -1,0 +1,471 @@
+\documentclass[UTF8,fontset=fandol,12pt]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{microtype}
+\setlist[itemize]{leftmargin=2em}
+\setlist[enumerate]{leftmargin=2em}
+\setlength{\parskip}{0.35em}
+\linespread{1.25}
+\title{从静态排序到反馈治理：\\人工监督下的动态公平推荐研究综述}
+\author{研究项目组}
+\date{2026年12月8日}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+推荐系统正在从一次性预测工具转变为持续塑造用户搜索、偏好、支付意愿和平台供给的干预机制。现有算法公平研究通常要求在静态训练或一次排序中满足群体曝光、误差或福利约束，但当推荐输出改变后续行为与训练数据，且人工审核者会采纳、修改或拒绝算法建议时，一时满足的公平条件未必能够持续。本文围绕推荐行为、排序福利、算法公平、人机协作、策略反馈与生成式人工智能六条文献线索，梳理静态公平推荐面临的理论与经验挑战。综合已有证据，本文指出三个尚未被同时解决的张力：静态公平约束与内生反馈之间的时间张力，匹配效率与偏好形成之间的信息张力，以及人工纠偏与责任配置之间的监督张力。据此，本文将研究问题界定为：当推荐改变未来数据、人工监督改变实际执行时，何种反馈感知机制能够在有限监督资源下维持长期群体公平与消费者福利。文章最后提出一个由反馈漂移诊断、动态约束排序和条件性人工监督组成的证据议程。
+\end{abstract}
+
+\noindent\textbf{关键词：}推荐系统；算法公平；反馈回路；人工监督；长期福利；排序
+
+\section{问题的提出}
+
+推荐系统早已不只是一个给用户估计商品效用的预测器。排序结果决定消费者先看到什么、搜索多久、如何比较，以及是否形成新的偏好判断。推荐因此同时具有匹配、信息设计和市场分配三种功能。问题在于，现有公平推荐研究往往把消费者偏好和训练数据视为给定，把排序视为一次性输出。这样的处理可以回答“当前模型是否满足群体约束”，却难以回答“排序上线后，公平是否会被后续行为重新改变”。
+
+这一张力并非概念上的夸大。首先，消费者会在搜索中学习自己的属性权重，推荐的商品会改变其对哪些属性重要的判断\citep{Dzyabura2019}。其次，推荐与搜索既可能替代也可能互补：在需求形成阶段，好的推荐会激发更泛化的搜索；在需求满足阶段，推荐则减少搜索\citep{Yuan2025}。再次，按预测吸引力呈现推荐会让消费者从持续搜索转入“在已看集合中选择”的模式\citep{Dellaert2012}，而推荐本身还可能改变支付意愿，即使推荐并非基于真实偏好\citep{Adomavicius2018}。这些证据共同表明，排序不是偏好之外的中性接口，而是偏好形成过程的一部分。
+
+与此同时，平台通常还会引入人工审核、覆盖和申诉。人工判断可以补充算法无法观察的本地信息，但并非天然正确。算法厌恶研究显示，人会因为期望、专长、自主性、激励、认知相容性和理性差异而少用、误用或过度修改算法\citep{Burton2020}。在运营场景中，允许商家调整预测输入平均提高了利润，但效果取决于动机、机会和能力，且预测更准并不必然带来更高利润\citep{Kesavan2026}。可解释性研究也指出，解释必须同时支持性能判断、归因和责任承担\citep{Bock2024}。因此，人工监督既可能是缓冲器，也可能是新的偏差来源。
+
+以上两条线索交汇后，形成本文关注的核心问题：
+\begin{quote}
+当推荐会改变用户行为并生成下一轮训练数据，且人工审核会改变算法实际执行结果时，静态公平约束为什么可能失效？什么样的反馈感知排序机制，能够在有限人工监督和可接受福利损失下维持长期群体公平？
+\end{quote}
+
+本文的综述目的不是宣称已有研究忽略公平，而是说明已有文献分别解释了公平风险、行为反馈和人工干预，却很少把它们放在同一个持续调整系统中。下文首先回顾推荐如何改变行为与福利，继而讨论算法公平的生命周期、人工监督的条件性以及反馈学习的识别难题，最后提出一个面向论文写作与实证设计的研究议程。
+
+\section{推荐作为行为与信息干预}
+
+\subsection{推荐改变搜索、偏好与支付意愿}
+
+传统推荐评价以点击率、购买率或排序相关性为主，其隐含假设是推荐帮助用户更快找到已有偏好。但实验证据显示，推荐的效应会进入偏好与估值本身。\citet{Dellaert2012}发现，按预测吸引力排序的推荐会降低消费者将当前商品与历史最佳商品比较的权重，使其更多在已查看集合中做选择；商品吸引力的方差对停止搜索的影响也随之改变。推荐因而改变了决策模式，而不只是减少信息成本。
+
+\citet{Dzyabura2019}进一步将偏好权重视为搜索中的学习对象。消费者看到具有不同属性组合的商品后，会更新对各属性重要性的判断；因此，推荐当前效用最高的商品未必最优，提供属性差异更大、当前被低估或与消费者先验不同的商品，可能提高长期搜索价值。\citet{Adomavicius2018}则通过数字歌曲实验发现，推荐会改变支付意愿，而且这种效应不能被完全解释为量表兼容性或简单的偏好发现。三项研究共同说明，推荐可以在短时间内改变“用户是谁”这一行为评价的基础。
+
+推荐与主动搜索的关系也不是单一的替代关系。\citet{Yuan2025}基于55.58万名消费者的随机田野实验发现，推荐相关性下降会在总体上增加搜索，但在用户感兴趣的品类中，更多推荐会带来更泛化的搜索。作者据此区分需求形成与需求满足：前者表现为互补，后者表现为替代。该结果意味着，平台不能仅根据搜索减少来判断推荐是否有效，也不能假设曝光不会改变未来的搜索和兴趣结构。
+
+\citet{Kumar2006}较早证明，推荐和评论不仅提高网站感知有用性，也提高社会临场感。推荐的功能价值和社会关系价值因此同时存在。后来的研究虽然技术环境不同，但共同支持一个判断：推荐系统的结果会影响信任、探索和平台关系，而不仅是单次匹配。
+
+\subsection{排序具有信息价值，福利目标不能等同于匹配精度}
+
+如果推荐改变用户对商品和自身的判断，排序的目标函数就不能只包含当前预测效用。\citet{Donnelly2024}利用大型零售商引入个性化排序的随机实验与结构模型发现，个性化排序增加了搜索和购买；平台算法确实对利润赋予正权重，但在该案例中，个性化排序仍显著提高了消费者剩余。该研究的重要性在于把平台目标反推和消费者福利计算分开：平台存在利润动机，不等于个性化必然降低福利。
+
+\citet{Compiani2024}则从序贯搜索理论出发，说明消费者在搜索前不知道商品的实际匹配，排序的价值取决于“商品实际效用与搜索前预期之间的差距”。在Expedia数据中，消费者剩余导向排序相对现行排序使每位消费者的剩余提高约1.21美元，同时平台收入提高约0.08美元。这个结果并不意味着公平与利润普遍兼容，而是说明排序存在发现价值，按当前效用排序可能错失高潜力商品。
+
+这两项研究为动态公平提供一个重要启示：公平不一定只能写成固定曝光配额。若某些商品或群体的历史曝光不足，其当前表现可能低估了潜在价值。重新分配发现机会，可能同时改善长期福利和平台结果；但“潜在价值”本身必须被识别，不能把历史低曝光直接等同于高质量。
+
+\subsection{搜索疲劳、选择关闭与长期福利}
+
+排序和推荐还会改变搜索的时间结构。\citet{Ning2025}的动态模型表明，中断频率、恢复速度和贴现率会影响消费者推迟选择与结束搜索。重定向即使没有直接成本，也可能削弱消费者的选择关闭，从而对平台产生反效果。对公平推荐而言，这意味着干预不能只关注当前曝光份额；某些群体可能在反复低质量曝光后更早退出，进而从未来数据中消失。
+
+此外，\citet{Davis2024}指出，机器学习擅长大规模预测，行为科学擅长识别机制与因果，真实管理问题需要二者循环组合。单纯优化离线预测可能掩盖搜索成本、信任和长期福利；只做行为实验又难以推广到复杂平台环境。动态公平推荐因此需要把预测模型、行为机制和因果评价放在同一条证据链上。
+
+\section{算法公平为何需要动态视角}
+
+\subsection{公平风险贯穿商业分析生命周期}
+
+\citet{Dear2022}将算法公平放回商业分析的完整生命周期：问题定义、数据采集、标签生成、特征构建、模型训练、部署评估和组织反馈都可能产生或放大不公平。该综述特别强调，公平与效用的关系并不是固定权衡，取决于任务、约束方式、时间尺度和组织目标。删除敏感属性或增加一个训练约束，无法自动解决代理变量、选择性标签和人工复核带来的偏差。
+
+这一框架意味着，公平推荐至少包含四个不同对象：谁进入训练数据，谁获得曝光，谁的误差更大，以及谁承担错误后果。静态指标往往只覆盖其中一个对象。若推荐改变未来数据，某一轮的群体曝光差异可能转化为下一轮的样本不足、偏低评分或更低购买率。公平因而不是模型的固定属性，而是系统随时间演化的结果。
+
+\subsection{统一规则、个体异质性与信息政策}
+
+若干研究进一步说明，统一规则可能既保护不足又造成资源错配。\citet{Macha2024}在约一百万条消费者移动轨迹上比较个性化隐私保护与十种基线，发现个性化方法可以在效用仅下降约1\%的情况下把家庭位置推断风险降低约15\%，而删除全部时间戳虽降低风险，却造成更大的效用损失。公平治理也面临类似问题：同一个曝光阈值未必适合所有小群体、长尾商品或新用户。
+
+\citet{Wang2025}通过公开社交媒体文本预测消费者隐私偏好，发现理论驱动的心理社会特征具有较强预测力。但预测偏好与获得真实同意不同；同样，算法推断某群体对公平更敏感，也不能替代该群体的真实授权。\citet{Goldfarb2011}对欧盟隐私法规的研究显示，展示广告改变陈述购买意向的有效性平均下降约65\%，且一般内容网站和普通广告受损更重。隐私监管并非对所有参与者平均施加成本，而是重新分配数据、媒体和广告形式的价值。
+
+这些研究对公平推荐的启示是，干预会产生分配效应。平台不能只报告平均福利变化，还必须报告哪些群体、商品和供给方承担成本。公平政策若忽略异质性，可能把偏差从一个维度转移到另一个维度。
+
+\subsection{信息隐藏与社区后果}
+
+\citet{Culotta2023}研究Airbnb安全评论，发现关于房源周边安全的评论会降低预订；不披露这类信息可能提高平台收入，却降低消费者剩余，而且低收入和少数族裔社区的评论与官方犯罪数据相关性更强。信息政策因此同时是市场政策与分配政策。
+
+公平推荐中的排序、解释和风险提示具有同样结构。平台可能为了短期互动而弱化某些负面信号，或为了转化率而突出某些群体；这些选择会改变消费者信念、平台收入与社区结果。公平评价若不把信息政策纳入，可能只优化了可见指标，却遗漏了风险重新分配。
+
+\section{人工监督为什么是条件性的}
+
+\subsection{采纳、修改与依赖不是同一件事}
+
+算法厌恶的系统综述将相关原因归纳为期望与专长、决策自主、激励、认知相容性和分歧理性五类\citep{Burton2020}。这些因素说明，人工不使用算法可能是错误拒绝，也可能是合理的制度判断；高频采纳同样可能是过度依赖。衡量人工监督不能只看采纳率，还要区分是否理解、是否修改、修改方向、修改后的绩效和长期学习。
+
+\citet{Bastani2026}从员工轨迹中学习可解释的序贯决策规则，再通过随机实验提供算法提示。算法提示显著改善了虚拟厨房任务中的绩效，但参与者并非机械服从，而是将提示与自身经验结合。提示有效的关键不只是预测最优行动，而是识别对最终绩效最关键的规则，并用使用者能够理解和修改的方式表达。
+
+\subsection{人工判断的价值取决于动机、机会与能力}
+
+\citet{Kesavan2026}在汽车零配件零售连锁开展大规模田野实验，发现允许商家调整预测输入平均使利润提高4.92\%。但效果具有明显条件：高毛利商品、成长期商品和大型供应商商品更能从人工判断中获益。研究还发现，预测准确率与利润并不总是一致。该结果支持用“动机—机会—能力”框架理解人工监督，而不是假设人工修改总能纠偏。
+
+对公平排序而言，人工审核者可能拥有算法看不到的本地信息，例如某商品的服务质量、某群体的特殊需求或短期供给约束。但审核者也可能面临负荷、责任模糊和激励错位。若系统要求审核所有曝光，人工监督会退化为低质量点击；若只审核低风险决策，监督又可能无法触及最需要纠正的群体差异。
+
+\subsection{解释需要支持归因与责任}
+
+\citet{Bock2024}把运筹学可解释AI分为性能分析、归因分析和责任分析三个维度，并指出现有研究对后两者覆盖不足。一个解释即使能说明哪些特征影响模型输出，也未必能告诉审核者该由谁负责、应否修改以及修改会产生什么后果。
+
+因此，人工监督的界面设计应回答三个问题：当前决策对哪些群体的曝光或福利有影响？模型不确定性来自哪里？修改后由谁承担结果？如果解释只给出特征重要性，而不给出群体后果和责任边界，人工审核可能增加认知负担，甚至强化错误判断。
+
+\section{策略反应、评论与离线评价的反馈难题}
+
+\subsection{卖家、广告与评论会改变未来数据}
+
+推荐规则不仅影响用户，也影响供给侧。\citet{Zhou2023}的博弈模型显示，卖家会调整价格竞争推荐位；消费者画像越准确，均衡价格可能先下降后上升，平台和卖家利润也可能下降。只推荐单次利润最高的商品反而可能降低平台总利润。推荐因此是市场机制，而不是独立于市场参与者的预测模块。
+
+\citet{Yang2024}在京东的随机实验中发现，广告倾向信息可以帮助平台排序新品并改善平台整体结果，但其前提是把广告作为受约束的质量信号，而不是简单付费买排名。一旦广告信号进入排序，卖家会学习规则并调整广告预算；短期效果不能直接外推到长期均衡。
+
+\citet{Bondi2025}则用动态模型说明评论、信念、购买和下一轮评论如何形成反馈回路。长期评论会系统性偏向低质量和极化产品：高销量带来更宽的购买者池，反而可能降低平均评分，而强偏好者的自选择会推高小众商品的评分。推荐系统若同时使用销量、评分和购买转化，可能进一步耦合这些偏差。
+
+\subsection{离线日志无法自动回答反事实问题}
+
+\citet{Kleinberg2017}研究法官释放或羁押决策，强调选择性标签和福利函数的重要性。只观察被释放者的再犯结果，无法直接知道被羁押者的反事实；算法输出只有嵌入明确的错误成本、羁押成本和群体公平目标，才能形成政策比较。该研究显示，模型准确率与决策福利不是同一概念。
+
+在人机互动中，问题更复杂。\citet{Fu2026}指出，机器可能拥有用户无法观察的私有状态，历史人机日志又来自旧策略，因此标准离线强化学习会同时受到私有信息混淆和分布偏移影响。作者使用机器上一行动作为工具变量，并通过悲观原则学习联合策略。该研究是理论性的，但它清楚说明：如果离线数据覆盖不足，动态策略评价不能用模型复杂度弥补识别缺口。
+
+\citet{Donnelly2024}与\citet{Yuan2025}展示了另一种证据路线：用随机实验识别总效应，再用结构或机制模型分解搜索、排序和福利。\citet{Compiani2024}则说明结构模型可以帮助构造反事实最优排序。对动态公平推荐而言，最可信的证据不是单独一个离线模型，而是实验、结构估计、反馈模拟和敏感性分析的组合。
+
+\section{生成式人工智能扩展了刺激与测量，但不能替代真人}
+
+生成式人工智能正在改变推荐、广告和消费者研究的边界。\citet{Goli2024}比较GPT-3.5、GPT-4与人类在跨期选择中的偏好，发现模型整体比人更不耐心，GPT-3.5甚至呈现近似词典序的选择，提示语言和链式推理会显著改变结果。LLM因此适合生成假设和发现潜在属性，不适合未经校准就替代真人偏好测量。
+
+\citet{Kapoor2025}在WhatsApp随机广告实验中发现，生成式AI个性化视频相对个性化图片和统一视频提高参与度6至9个百分点，并降低内容生产成本。\citet{Reisenbichler2026}则把LLM嵌入搜索广告的内容生成、质量评分和点击成本预测，发现人机共同生成优于单边方案，但当落地页已高度优化或预算受限时，收益边界会变化。
+
+\citet{Kaiser2026}利用973个电商网站的数据发现，ChatGPT外链的转化率和每会话收入高于付费社交，但低于多数传统渠道；复杂商品更受益，且样本期内LLM流量占总流量不足0.2\%。这表明LLM已经成为新的信息中介，但仍不是普遍转化渠道。
+
+\citet{Mukherjee2026}提出的BRIDGE方法则把生成式嵌入用于实验测量：低维、可解释地表示真实文本中的焦点构念，并控制非焦点文本变异。该研究提示，生成式AI可以作为实验与因果识别工具，而不只是内容生产工具。
+
+这些研究对公平推荐的共同意义是：生成式AI可能扩大内容与解释空间，也可能增加测量与治理风险。LLM生成的用户反应不能自动代表真人，平台对LLM推荐流量的观察又具有选择性。第一篇动态公平论文不必强行加入LLM，但如果加入，必须明确它在测量、生成或决策中的具体作用。
+
+\section{综合：三个尚未闭合的张力}
+
+\subsection{时间张力：静态公平与内生反馈}
+
+现有公平研究已经认识到偏差来自数据、模型、部署和组织反馈\citep{Dear2022}，但多数方法仍以一次训练或一次排序为评价单位。推荐改变搜索和偏好的证据则表明，未来数据不是外生样本\citep{Dzyabura2019,Yuan2025,Dellaert2012,Adomavicius2018}。如果一个排序在初始时刻满足群体曝光约束，它可能通过改变后续点击、评分和购买，在下一轮重新产生差异。静态公平因此不是错误，而是时间范围不足。
+
+\subsection{信息张力：匹配效率与发现机会}
+
+收益最大化通常要求优先展示高预测效用商品，但排序还具有发现价值。\citet{Compiani2024}说明，消费者剩余导向排序会推广实际价值相对搜索前预期更高的商品；\citet{Dzyabura2019}说明，推荐可以帮助消费者学习自己的偏好权重。对公平而言，历史低曝光商品或群体可能并非低质量，而是缺少被发现的机会。问题从“如何给弱势群体固定配额”转变为“如何识别并分配有信息价值的发现机会”。这一转向可能同时改善长期福利和群体公平，但前提是潜力可识别，且平台不能借此制造新的操纵。
+
+\subsection{监督张力：人工纠偏与责任配置}
+
+人工监督可以补充私有信息，也可能因负荷、激励和认知限制产生新偏差\citep{Burton2020,Bastani2026,Kesavan2026,Bock2024}。因此，人工监督不应被当作算法错误的外部修复器，而应被建模为有限资源下的策略性决策。平台需要决定审核哪些决策、提供何种解释、允许修改到什么程度，以及如何从修改中学习。公平推荐的研究缺口不只是“是否允许人工覆盖”，而是“在何种信息与权限配置下，人工覆盖会改善长期公平”。
+
+\section{研究方法与设计范式的总结}
+
+这30篇文献覆盖实验、结构计量、理论建模、算法设计、综述和生成式AI测量等多种研究范式。不同方法并非可以简单互换：实验适合识别干预对行为的因果影响，结构模型适合分解搜索与福利机制，理论模型适合推导策略反应和边界条件，算法研究适合比较排序机制，综述则适合建立概念边界。动态公平推荐需要组合多种方法，单一证据类型难以同时回答“为何失效”“如何改进”和“在何处有效”。
+
+\begin{table}[htbp]
+\centering
+\caption{三十篇核心文献的研究方法族及其适用边界}
+\label{tab:methods}
+\small
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{3.2cm} X X}
+\toprule
+方法族 & 代表文献 & 能识别或解决什么 & 主要局限 \\
+\midrule
+田野实验、随机实验与准实验 & \citet{Zahn2025,Yuan2025,Kaiser2026,Kesavan2026,Bastani2026} & 干预对搜索、参与、利润、采纳和公平感知的因果影响 & 通常局限于单一平台、短期窗口和特定任务；外部效度有限 \\
+结构模型与计量识别 & \citet{Donnelly2024,Compiani2024,Yuan2025,Culotta2023} & 搜索成本、消费者剩余、排序价值、选择性标签和反事实政策 & 依赖模型假设和行为参数；离线数据覆盖不足时难以识别 \\
+博弈论、优化与动态模型 & \citet{Chen2026,Zhou2023,Ning2025,Bondi2025,Dzyabura2019} & 卖家策略、偏好学习、搜索疲劳、评论反馈和隐私约束下的均衡 & 多为理论可能性；需要真实参数和行为校准 \\
+算法与强化学习方法 & \citet{Bastani2026,Fu2026} & 可解释提示、离线策略评价、私有信息混淆和策略优化 & 收敛性或理论识别不保证业务有效；常缺真实部署验证 \\
+综述、框架与研究议程 & \citet{Dear2022,Burton2020,Davis2024,Bock2024} & 建立公平生命周期、算法厌恶、人机协作和可解释性框架 & 不提供统一效应量；框架中的反馈机制多未实证检验 \\
+生成式AI与测量研究 & \citet{Reisenbichler2026,Goli2024,Mukherjee2026,Kapoor2025} & 生成内容、个性化创意、LLM模拟偏好和高维文本测量 & 模型版本、提示和平台环境敏感；LLM回答不能替代真实用户 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{实验研究的贡献与边界}
+
+实验研究最直接地回答“某个干预是否改变了行为”。\citet{Zahn2025}通过117304名消费者的田野实验识别绿色提示对退货的影响，并进一步用因果森林评估个性化提示；\citet{Yuan2025}通过55.58万名用户的随机实验识别推荐与搜索的替代和互补；\citet{Kesavan2026}通过零售连锁的随机田野实验识别人工预测调整的利润效应。这类研究提供了较强的内部效度，但通常只覆盖一个平台、一个品类或较短周期，无法直接说明反馈回路中的长期均衡。
+
+人工实验还说明，同一干预的效果依赖参与者条件。\citet{Bastani2026}发现算法提示能够提高序贯任务绩效，但参与者会将提示与自身经验结合；\citet{Burton2020}所指出的算法厌恶机制也提示，实验不仅要测量是否采纳，还要测量理解、修改和长期学习。未来研究若只做一次性被试间实验，很难识别动态公平中的跨轮反馈。
+
+\subsection{结构模型与计量识别的贡献与边界}
+
+结构模型适合将总效应分解为搜索、匹配和福利。\citet{Donnelly2024}利用随机实验和结构模型反推平台目标，并计算个性化排序的消费者剩余；\citet{Compiani2024}用序贯搜索模型构造消费者剩余导向和收入导向的反事实排序。\citet{Yuan2025}则通过随机实验与行为机制分析区分需求形成和需求满足。这类方法能够回答“为什么”和“如果改变排序会怎样”，但结果高度依赖模型设定。
+
+选择性标签和反馈偏移是结构识别的主要障碍。\citet{Kleinberg2017}说明，未释放者的结果无法直接观察，政策比较必须重建反事实；\citet{Fu2026}进一步指出，人机互动中的私有信息和旧策略分布会使标准离线强化学习失效。动态公平研究因此不能把历史日志直接当作自然实验，必须报告覆盖、重叠和行为策略假设。
+
+\subsection{理论模型与算法研究的贡献与边界}
+
+理论模型擅长推导边界条件。\citet{Zhou2023}说明卖家会为推荐位调价，画像精度提高不必然增加平台和卖家利润；\citet{Ning2025}推导搜索疲劳、选择推迟和选择关闭之间的关系；\citet{Bondi2025}证明评论、信念和购买会形成长期偏差。算法研究则说明如何从数据中学习提示或离线策略\citep{Bastani2026,Fu2026}。理论模型的优势是机制清晰，局限是参数和行为假设常缺少真实数据校准。
+
+对本文选题而言，理论模型不应只作为背景，而应承担两项任务：第一，说明静态公平在反馈中的失效机制；第二，给出反馈感知方法的适用条件。算法设计则应服务于机制检验，而不是只追求更复杂的模型。
+
+\subsection{方法演进：从静态效应走向长期治理}
+
+这些研究呈现出三条方法演进。
+
+第一，评价目标从预测准确率转向消费者剩余、收入、搜索成本和分配结果\citep{Donnelly2024,Compiani2024,Yuan2025}。第二，研究对象从单次决策转向用户学习、卖家反应和评论反馈\citep{Dzyabura2019,Zhou2023,Bondi2025}。第三，人工监督从“是否采纳”转向“在何种信息、权限和负荷下采纳”\citep{Burton2020,Kesavan2026,Bock2024}。
+
+然而，三条演进尚未被整合到同一方法框架。现有研究很少同时建模：排序改变未来数据、用户偏好随时间改变、人工审核改变实际执行、公平约束跨轮累积。这个空白正是本文方法改进的起点。
+
+\section{现有方法的局限与改进方向}
+
+\subsection{从静态公平约束转向反馈感知约束}
+
+现有公平推荐通常在某个训练集或某次排序中要求群体曝光差异不超过阈值。该方法适合静态评价，却无法控制系统在部署后产生的行为反馈。可改进的方向是把公平写成一个跨时间的状态变量，同时约束当前群体差距、累计差距和最差群体损失。
+
+一个极简的动态约束可以写成：
+\[
+\operatorname{GroupGap}_t\leq \epsilon_t,
+\qquad
+\sum_{s=1}^{t}\omega_s\operatorname{GroupGap}_s\leq B_t.
+\]
+前者控制当前轮次，后者控制累计偏离。这样既能允许短期探索，也能防止长期劣势被逐轮累积。
+
+\subsection{从单独离线评价转向多证据识别}
+
+离线日志来自旧策略，不能直接评价新的公平排序。可改进的方向包括：使用倾向得分和双重稳健估计修正曝光选择；报告各群体和商品的支持度与重叠；用时间外推而不是随机切分；通过随机审计或小规模现场实验验证关键机制。
+
+方法上应把“预测模型”和“政策评价”分开。预测模型负责估计用户反应，政策评价负责比较不同排序规则。若没有足够的重叠，应该缩小研究范围或标注不可识别区域，而不是用复杂模型掩盖数据缺口。
+
+\subsection{从当前匹配最大化转向发现机会分配}
+
+\citet{Compiani2024}的“黑马”逻辑说明，排序应关注实际价值与搜索前预期的差距。对公平推荐而言，历史低曝光商品或群体可能具有较高潜在价值。可改进的方向是把“发现机会”作为排序目标的一部分：
+\[
+\operatorname{Potential}_{j,t}
+=
+\mathbb{E}[U_{i,j,t}\mid H_t]
+-
+\mathbb{E}[U_{i,j,t}\mid \text{presearch information}].
+\]
+该指标必须用历史曝光、搜索和购买数据校准，不能直接把低曝光等同于高潜力。
+
+\subsection{从人工覆盖二元变量转向条件性监督模型}
+
+当前研究常把人工覆盖表示为固定错误率或固定权重，忽略了信息、动机、能力和负荷。可改进的方向是建立审核者的行为模型：是否查看建议、是否理解解释、何时修改、修改方向如何，以及修改后是否进入系统学习。人工监督应被配置为有限资源分配问题，而不是默认的全量审核。
+
+\subsection{从LLM替代测量转向校准与验证}
+
+\citet{Goli2024}说明，LLM的偏好回答对模型和语言高度敏感；\citet{Mukherjee2026}说明生成式嵌入可以作为测量工具，但需要可解释构念和干扰控制。可改进的方向是把LLM严格放在假设生成、刺激扩展和文本表示层，并用真人样本校准其输出。不能用LLM模拟消费者替代公平和福利的实证测量。
+
+\subsection{从单次仿真转向可反驳的长期实验}
+
+动态公平研究很容易陷入“用自己设定的反馈模型证明自己的方法”。可改进的方向包括：用真实时序数据校准初始状态；报告多个反馈强度和用户学习速度；做参数敏感性分析；在外部数据域复现方向性结果；在条件允许时加入预注册行为实验。研究的贡献应是识别机制和边界，而不是证明虚构环境中的最优性。
+
+\section{从整合综述到论文选题}
+
+\subsection{推荐选题}
+
+综合30篇文献的证据结构，最值得写的第一篇论文是：
+
+\begin{quote}
+\textbf{反馈漂移与有限人工监督下的动态公平排序：\\用户学习、群体曝光与长期福利}
+\end{quote}
+
+英文题目可暂定为：
+
+\begin{quote}
+\textit{Feedback-Aware Fair Ranking under Endogenous User Learning and Limited Human Oversight}
+\end{quote}
+
+这个题目同时包含三个必要元素：推荐反馈导致公平漂移，人工监督改变实际执行，目标是长期群体公平与福利。
+
+\subsection{核心研究问题}
+
+\begin{enumerate}
+  \item \textbf{公平漂移：}当排序改变用户搜索、偏好和未来训练数据时，静态群体公平约束在哪些群体、商品和时间尺度上失效？
+  \item \textbf{反馈感知方法：}与普通个性化、静态公平和稳健公平相比，反馈感知排序能否在有限短期福利损失下降低长期群体差异？
+  \item \textbf{人工监督：}当审核者可以采纳、修改或拒绝排序建议时，解释、权限和负荷如何影响长期公平？
+  \item \textbf{福利边界：}在什么用户学习速度、商品供给和反馈噪声下，公平与消费者剩余可以同向改善？
+\end{enumerate}
+
+\subsection{候选方法与模块}
+
+第一版论文可以采用“预测—约束—审核—审计”四模块结构。
+
+\begin{enumerate}
+  \item \textbf{时间有效的用户与商品模型：}估计用户偏好、搜索反应和商品价值，使用时间外推验证。
+  \item \textbf{反馈感知公平约束：}联合当前群体差距、累计群体差距和最差群体损失，形成动态约束排序。
+  \item \textbf{有限人工监督：}在高不确定性或高群体后果的决策上分配审核资源，记录采纳、修改和拒绝。
+  \item \textbf{长期审计：}跟踪每一轮曝光、福利、校准和人工覆盖率，识别公平漂移和失效边界。
+\end{enumerate}
+
+方法上的核心创新不应是“再加一个损失函数”，而是把长期公平约束、发现机会和人工监督放进同一个可检验的动态系统。
+
+\subsection{学术贡献的候选表述}
+
+\begin{enumerate}
+  \item \textbf{问题贡献：}提出反馈分布漂移与人工监督下的动态公平排序问题，说明静态公平约束的适用范围。
+  \item \textbf{方法贡献：}提出反馈感知的群体约束排序机制，并把有限人工监督建模为内生决策。
+  \item \textbf{经验贡献：}通过时间切分、强基线、消融、反馈压力测试和条件性人工实验，识别方法的适用边界。
+  \item \textbf{管理贡献：}说明平台应在何时重新训练、何时触发人工审核，以及解释和权限如何配置。
+\end{enumerate}
+
+\subsection{应采用的证据结构}
+
+\begin{table}[htbp]
+\centering
+\caption{论文主张与证据需求}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{3.2cm} X X}
+\toprule
+论文主张 & 所需证据 & 当前状态 \\
+\midrule
+静态公平会在反馈中漂移 & 时间切分或反馈模拟中的群体差距轨迹 & 待实验，文献机制支持 \\
+反馈感知方法降低长期差异 & 与普通推荐、静态公平、稳健公平的强基线比较 & 待实验 \\
+人工监督具有条件性 & 解释、权限、负荷和私有信息的受控实验 & 待实验 \\
+公平与福利可能存在帕累托区域 & 公平—福利前沿及市场条件异质性 & 待实验 \\
+离线评价存在识别边界 & 覆盖度、重叠度和敏感性分析 & 文献支持较强 \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{不建议的第一篇范围}
+
+第一篇论文不宜同时加入完整隐私约束、通用LLM模拟、复杂卖家竞争、真实平台部署和通用理论最优性证明。这样会使论文形成多个半篇论文，弱化核心机制。隐私、LLM和多主体竞争更适合作为后续扩展，而不是第一篇论文的并列主线。
+
+\section{一个可执行的研究议程}
+
+\subsection{重新定义动态公平}
+
+动态公平至少需要同时定义：
+\begin{enumerate}
+  \item 群体曝光差异及其持续时间；
+  \item 最差群体的长期福利；
+  \item 新用户、低活跃用户和长尾商品的发现机会；
+  \item 人工修改后的实际曝光分配；
+  \item 平台收入与消费者剩余的联合结果。
+\end{enumerate}
+
+只看群体平均曝光比例，会把长期累积劣势和短期补偿混在一起。只看最终购买，又会忽略搜索成本和选择质量。一个可操作的定义应把公平写成跨时间的状态变量，而不是某一轮排序的静态比例约束。
+
+\subsection{建立反馈感知的排序机制}
+
+第一版方法可以由三个模块组成：
+\begin{enumerate}
+  \item 时间有效的偏好与行为模型，用于估计用户在当前环境下的效用和搜索反应；
+  \item 反馈稳健的群体约束，用于限制长期曝光差异、最差群体损失和群体校准误差；
+  \item 有限人工监督，用于在高不确定性或高群体后果的决策上引入私有信息，并记录修改原因。
+\end{enumerate}
+
+方法不必一开始追求通用理论最优性。更重要的是，每个模块都要对应一个可检验的失效机制，并通过消融实验证明其不可替代性。
+
+\subsection{按证据阶梯设计实验}
+
+建议至少包含五个阶段：
+\begin{enumerate}
+  \item 静态公平漂移诊断：比较普通推荐、静态公平和随机排序在多轮反馈中的群体差异；
+  \item 强基线比较：普通个性化、静态公平、稳健公平和反馈感知公平；
+  \item 机制消融：分别移除反馈项、群体约束、人工监督和解释信息；
+  \item 外部验证：在另一个数据域或供给结构中检验方向性结论；
+  \item 行为实验：操纵解释、权限和审核负荷，检验人工监督的因果效应。
+\end{enumerate}
+
+主要结果应同时报告短期效用、长期福利、群体差异、最差群体、搜索成本、平台收入和人工审核成本。若公平改善依赖不可接受的福利损失，论文应转向公平—福利前沿和适用边界，而不是宣称帕累托改进。
+
+\subsection{把管理含义写进研究设计}
+
+动态公平推荐的管理问题不是“用哪一种公平指标”，而是：
+\begin{itemize}
+  \item 平台何时应重新训练或调整公平约束？
+  \item 哪些决策应交给人工审核，哪些应由算法自动执行？
+  \item 解释应提供群体后果、模型不确定性还是责任归属？
+  \item 人工修改如何进入模型学习，避免把短期纠偏固化为长期偏差？
+  \item 公平与平台收入在哪些市场结构下同向，在哪些条件下冲突？
+\end{itemize}
+
+这些问题只有在实验设计中提前安排，才能在结论部分得到可信回答。若管理含义最后才临时添加，通常会被审稿人视为与结果脱节。
+
+\section{结论}
+
+现有研究已经从多个方向证明，推荐不是中性的匹配工具，公平也不是模型的一次性属性。推荐改变搜索、偏好和支付意愿，排序具有信息价值，用户、卖家和评论者会作出策略反应，人工监督则同时依赖私有信息、解释、能力与负荷。将这些证据放在一起，静态公平约束的核心局限便清晰了：它评价的是一个时点，而推荐公平发生在连续调整的过程中。
+
+本文据此将研究问题界定为：在推荐改变未来数据、人工监督改变实际执行的条件下，何种反馈感知排序机制能够在有限福利损失和有限监督资源下维持长期群体公平。该问题既不同于传统的公平分类，也不同于单纯的人工审核研究。其理论贡献应来自问题设定和机制识别，其经验贡献应来自长期数据、强基线、消融、外部验证与行为实验的联合证据链。
+
+\bibliographystyle{plainnat}
+\begin{thebibliography}{30}
+
+\bibitem[Bastani et al.(2026)]{Bastani2026}
+Bastani, H., Bastani, O., and Sinchaisri, W. P. (2026). Improving Human Sequential Decision-Making with Reinforcement Learning. \emph{Management Science}.
+
+\bibitem[Bock et al.(2024)]{Bock2024}
+De Bock, K. W., Coussement, K., De Caigny, A., Słowiński, R., Baesens, B., Boute, R. N., Choi, T.-M., Delen, D., Kraus, M., Lessmann, S., Maldonado, S., Martens, D., Óskarsdóttir, M., Vairetti, C., Verbeke, W., and Weber, R. (2024). Explainable AI for Operational Research: A defining framework, methods, applications, and a research agenda. \emph{European Journal of Operational Research}.
+
+\bibitem[Bondi(2025)]{Bondi2025}
+Bondi, T. (2025). Alone, Together: A Model of Social (Mis)Learning from Consumer Reviews. \emph{Marketing Science}.
+
+\bibitem[Burton et al.(2020)]{Burton2020}
+Burton, J. W., Stein, M.-K., and Jensen, T. B. (2020). A systematic review of algorithm aversion in augmented decision making. \emph{Journal of Behavioral Decision Making}, 33, 220--239.
+
+\bibitem[Chen et al.(2026)]{Chen2026}
+Chen, N., Fu, X., Gao, P., and Li, Y. (2026). Privacy-Preserving Personalized Recommender Systems. \emph{Manufacturing \& Service Operations Management}.
+
+\bibitem[Compiani et al.(2024)]{Compiani2024}
+Compiani, G., Lewis, G., Peng, S., and Wang, P. (2024). Online Search and Optimal Product Rankings: An Empirical Framework. \emph{Marketing Science}.
+
+\bibitem[Culotta et al.(2023)]{Culotta2023}
+Culotta, A., Jin, G. Z., Sun, Y., and Wagman, L. (2023). Safety Reviews on Airbnb: An Information Tale. NBER Working Paper 31855.
+
+\bibitem[Davis et al.(2024)]{Davis2024}
+Davis, A. M., Mankad, S., Corbett, C. J., and Katok, E. (2024). OM Forum---The Best of Both Worlds: Machine Learning and Behavioral Science in Operations Management. \emph{Manufacturing \& Service Operations Management}, 26(5), 1605--1621.
+
+\bibitem[De-Arteaga et al.(2022)]{Dear2022}
+De-Arteaga, M., Feuerriegel, S., and Saar-Tsechansky, M. (2022). Algorithmic fairness in business analytics: Directions for research and practice. \emph{Production and Operations Management}.
+
+\bibitem[Dellaert and Häubl(2012)]{Dellaert2012}
+Dellaert, B. G. C., and Häubl, G. (2012). Searching in Choice Mode: Consumer Decision Processes in Product Search with Recommendations. \emph{Journal of Marketing Research}, 49, 277--288.
+
+\bibitem[Donnelly et al.(2024)]{Donnelly2024}
+Donnelly, R., Kanodia, A., and Morozov, I. (2024). Welfare Effects of Personalized Rankings. \emph{Marketing Science}.
+
+\bibitem[Dzyabura and Hauser(2019)]{Dzyabura2019}
+Dzyabura, D., and Hauser, J. R. (2019). Recommending Products When Consumers Learn Their Preference Weights. \emph{Marketing Science}, 38(3), 365--541.
+
+\bibitem[Fu et al.(2026)]{Fu2026}
+Fu, Z., Qi, Z., Yang, Z., Wang, Z., and Wang, L. (2026). Offline Reinforcement Learning for Human-Guided Human-Machine Interaction with Private Information. \emph{Management Science}.
+
+\bibitem[Goldfarb and Tucker(2011)]{Goldfarb2011}
+Goldfarb, A., and Tucker, C. E. (2011). Privacy Regulation and Online Advertising. \emph{Management Science}, 57(1), 57--71.
+
+\bibitem[Goli and Singh(2024)]{Goli2024}
+Goli, A., and Singh, A. (2024). Frontiers: Can Large Language Models Capture Human Preferences? \emph{Marketing Science}, 43(4), 709--722.
+
+\bibitem[Kaiser and Schulze(2026)]{Kaiser2026}
+Kaiser, M., and Schulze, C. (2026). Frontiers: ChatGPT Referrals to E-Commerce Websites: How Do LLMs Compare Against Traditional Channels? \emph{Marketing Science}, 45(4), 699--715.
+
+\bibitem[Kapoor and Kumar(2025)]{Kapoor2025}
+Kapoor, A., and Kumar, M. (2025). Frontiers: Generative AI and Personalized Video Advertisements. \emph{Marketing Science}.
+
+\bibitem[Kesavan et al.(2026)]{Kesavan2026}
+Kesavan, S., Kushwaha, T., and Steele, D. (2026). Profit Implications of Judgmental Adjustments to Forecast Inputs: Evidence from a Large-Scale Field Experiment. \emph{Management Science}.
+
+\bibitem[Kleinberg et al.(2017)]{Kleinberg2017}
+Kleinberg, J., Lakkaraju, H., Leskovec, J., Ludwig, J., and Mullainathan, S. (2017). Human Decisions and Machine Predictions. NBER Working Paper 23180.
+
+\bibitem[Kumar and Benbasat(2006)]{Kumar2006}
+Kumar, N., and Benbasat, I. (2006). Research Note: The Influence of Recommendations and Consumer Reviews on Evaluations of Websites. \emph{Information Systems Research}, 17(4), 425--439.
+
+\bibitem[Macha et al.(2024)]{Macha2024}
+Macha, M., Foutz, N. Z., Li, B., and Ghose, A. (2024). Personalized Privacy Preservation in Consumer Mobile Trajectories. \emph{Information Systems Research}.
+
+\bibitem[Mukherjee et al.(2026)]{Mukherjee2026}
+Mukherjee, A., Chang, H. H., and Gupta, S. (2026). BRIDGE: Behavioral Research Through Interpretable, Dimensionality-reduced Generative AI Embeddings. \emph{Journal of Marketing Research}.
+
+\bibitem[Ning et al.(2025)]{Ning2025}
+Ning, Z. E., Villas-Boas, J. M., and Yao, Y. (2025). Search Fatigue, Choice Deferral, and Closure. \emph{Marketing Science}.
+
+\bibitem[Reisenbichler et al.(2026)]{Reisenbichler2026}
+Reisenbichler, M., Reutterer, T., and Schweidel, D. A. (2026). Applying Large Language Models to Sponsored Search Advertising. \emph{Marketing Science}.
+
+\bibitem[von Zahn et al.(2025)]{Zahn2025}
+von Zahn, M., Bauer, K., Mihale-Wilson, C., Jagow, J., Speicher, M., and Hinz, O. (2025). Smart Green Nudging: Reducing Product Returns Through Digital Footprints and Causal Machine Learning. \emph{Marketing Science}, 44(4), 954--969.
+
+\bibitem[Wang and Li(2025)]{Wang2025}
+Wang, W., and Li, B. (2025). Learning Personalized Privacy Preference from Public Data. \emph{Information Systems Research}.
+
+\bibitem[Yang et al.(2024)]{Yang2024}
+Yang, J., Sahni, N. S., Nair, H. S., and Xiong, X. (2024). Advertising as Information for Ranking E-Commerce Search Listings. \emph{Marketing Science}.
+
+\bibitem[Yuan et al.(2025)]{Yuan2025}
+Yuan, Z., Chen, Y., Wang, Y., and Sun, T. (2025). How Recommendation Affects Customer Search: A Field Experiment. \emph{Information Systems Research}.
+
+\bibitem[Zhou and Zou(2023)]{Zhou2023}
+Zhou, B., and Zou, T. (2023). Competing for Recommendations: The Strategic Impact of Personalized Product Recommendations in Online Marketplaces. \emph{Marketing Science}.
+
+\bibitem[Adomavicius et al.(2018)]{Adomavicius2018}
+Adomavicius, G., Bockstedt, J. C., Curley, S. P., and Zhang, J. (2018). Effects of Online Recommendations on Consumers' Willingness to Pay. \emph{Information Systems Research}.
+
+\end{thebibliography}
+
+\end{document}

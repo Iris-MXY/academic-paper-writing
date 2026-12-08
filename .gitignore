@@ -6,6 +6,7 @@ __pycache__/
 
 # Original paper library
 *.pdf
+!动态公平推荐研究综述.pdf
 文献笔记/精读_30篇/全文文本/
 
 # Office temporary files
